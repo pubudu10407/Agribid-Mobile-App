@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:allowBackup="true"
+        android:label="AgriBid"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AgriBidFirebase">
+        <activity android:name=".ui.vendor.WonBidsActivity" />
+        <activity android:name=".ui.vendor.FindAuctionsActivity" />
+        <activity android:name=".ui.vendor.VendorDashboardActivity" />
+        <activity android:name=".ui.farmer.FinalizeActivity" />
+        <activity android:name=".ui.farmer.AuctionDetailActivity" />
+        <activity android:name=".ui.farmer.FarmerDashboardActivity" />
+        <activity android:name=".ui.RegisterActivity" />
+        <activity android:name=".ui.LoginActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

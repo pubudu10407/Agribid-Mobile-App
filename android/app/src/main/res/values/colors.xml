@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_900">#2F4E05</color>
+    <color name="brand_800">#3E6508</color>
+    <color name="brand_700">#4E7A0B</color>
+    <color name="brand_600">#5E8A12</color>
+    <color name="brand_500">#6F7F43</color>
+    <color name="brand_300">#9DB06C</color>
+    <color name="brand_200">#CFE3A1</color>
+    <color name="brand_100">#DDEAC2</color>
+
+    <color name="bg_light">#EEF6D5</color>
+    <color name="card_light">#F3FAD9</color>
+
+    <color name="text_dark">#2E3B10</color>
+    <color name="text_hint">#7A8A4A</color>
+
+    <color name="green_700">#4E7A0B</color>
+    <color name="green_600">#5E8A12</color>
+</resources>
