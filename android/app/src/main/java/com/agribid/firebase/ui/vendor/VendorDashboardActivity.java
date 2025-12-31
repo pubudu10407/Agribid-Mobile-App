@@ -30,6 +30,7 @@ public class VendorDashboardActivity extends AppCompatActivity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_simple_list);
+//        setContentView(R.layout.activity_farmer_dashboard);
 
         MaterialToolbar toolbar = findViewById(R.id.toolbar);
         toolbar.setTitle("Vendor Dashboard");

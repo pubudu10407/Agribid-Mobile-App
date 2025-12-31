@@ -3,7 +3,6 @@ package com.agribid.firebase.ui.farmer;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
-import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
@@ -18,7 +17,7 @@ import java.util.List;
 public class CatalogueAdapter extends RecyclerView.Adapter<CatalogueAdapter.VH> {
 
     public interface OnItemClick {
-        void onClick(Auction a);
+        void onClick(Auction item);
     }
 
     private final List<Auction> items = new ArrayList<>();
@@ -37,26 +36,41 @@ public class CatalogueAdapter extends RecyclerView.Adapter<CatalogueAdapter.VH> 
     @NonNull
     @Override
     public VH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
-        View v = LayoutInflater.from(parent.getContext()).inflate(R.layout.item_catalogue, parent, false);
+        View v = LayoutInflater.from(parent.getContext())
+                .inflate(R.layout.row_catalogue_item, parent, false);
         return new VH(v);
     }
 
     @Override
     public void onBindViewHolder(@NonNull VH h, int position) {
         Auction a = items.get(position);
-        h.tvName.setText(a.productName == null ? "Item" : a.productName);
-        String unit = a.unit == null ? "" : a.unit;
-        h.tvQty.setText(String.format("%.0f %s", a.quantity, unit).trim());
-        h.tvPrice.setText(String.format("Expected Price (min): %.0f LKR/%s", a.basePrice, unit.isEmpty() ? "unit" : unit));
-        h.tvDesc.setText(a.category == null ? "" : a.category);
-        h.chipNoBids.setText(String.format("No of Bids: %d", a.bidCount));
-        h.chipTopBid.setText(String.format("Top Bid: %.0f LKR/%s", a.topBid, unit.isEmpty() ? "unit" : unit));
+
+        String name = a.productName == null ? "Item" : a.productName;
+        String qty = (a.quantity) + (a.unit == null ? "" : (" " + a.unit));
+        String price = "Rs " + a.basePrice;
+        String status = a.status == null ? "" : a.status;
+        String Note = a.notes == null ? "" : a.notes;
+
+
+        h.tvTitle.setText(name);
+        h.tvSub1.setText(qty);
+        h.tvSub2.setText(price);
+        h.tvStatus.setText(status);
+        h.tvNote.setText(Note);
+
+
+        // Status chip background
+        if ("Active".equalsIgnoreCase(status)) {
+            h.tvStatus.setBackgroundResource(R.drawable.bg_active_card);
+        } else if ("Finalizing".equalsIgnoreCase(status)) {
+            h.tvStatus.setBackgroundResource(R.drawable.bd_finalizing_card);
+        } else {
+            h.tvStatus.setBackgroundResource(R.drawable.bg_end_car);
+        }
 
         h.itemView.setOnClickListener(v -> {
             if (onItemClick != null) onItemClick.onClick(a);
         });
-
-        h.imgItem.setImageResource(R.drawable.img_placeholder);
     }
 
     @Override
@@ -65,23 +79,15 @@ public class CatalogueAdapter extends RecyclerView.Adapter<CatalogueAdapter.VH> 
     }
 
     static class VH extends RecyclerView.ViewHolder {
-        ImageView imgItem;
-        TextView tvName;
-        TextView tvQty;
-        TextView tvPrice;
-        TextView tvDesc;
-        TextView chipNoBids;
-        TextView chipTopBid;
+        TextView tvTitle, tvSub1, tvSub2, tvStatus, tvNote;
 
         VH(@NonNull View itemView) {
             super(itemView);
-            imgItem = itemView.findViewById(R.id.imgItem);
-            tvName = itemView.findViewById(R.id.tvName);
-            tvQty = itemView.findViewById(R.id.tvQty);
-            tvPrice = itemView.findViewById(R.id.tvPrice);
-            tvDesc = itemView.findViewById(R.id.tvDesc);
-            chipNoBids = itemView.findViewById(R.id.chipNoBids);
-            chipTopBid = itemView.findViewById(R.id.chipTopBid);
+            tvTitle = itemView.findViewById(R.id.tvTitle);
+            tvSub1  = itemView.findViewById(R.id.tvSub1);
+            tvSub2  = itemView.findViewById(R.id.tvSub2);
+            tvStatus = itemView.findViewById(R.id.tvStatus);
+            tvNote = itemView.findViewById(R.id.tvNote);
         }
     }
 }

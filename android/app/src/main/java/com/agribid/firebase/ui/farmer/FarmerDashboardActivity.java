@@ -1,179 +1,377 @@
 package com.agribid.firebase.ui.farmer;
 
+import android.content.Intent;
+import android.os.Bundle;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.view.View;
+import android.widget.Button;
+import android.widget.EditText;
+import android.widget.ImageButton;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+import android.widget.Toast;
+
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
-
-import android.os.Bundle;
-import android.view.View;
-import android.widget.EditText;
-import android.widget.ImageButton;
-import android.widget.TextView;
 
 import com.agribid.firebase.R;
 import com.agribid.firebase.data.Repo;
 import com.agribid.firebase.model.Auction;
 import com.agribid.firebase.util.Ui;
 import com.google.firebase.Timestamp;
+import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
+import com.google.firebase.firestore.FieldValue;
+import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.Query;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
 public class FarmerDashboardActivity extends AppCompatActivity {
 
     private final Repo repo = new Repo();
-    private CatalogueAdapter adapter;
 
-    private TextView tvName;
-    private TextView statHighestTitle;
-    private TextView statHighestValue;
-    private TextView statLowestTitle;
-    private TextView statLowestValue;
-    private TextView statAvgTitle;
-    private TextView statAvgValue;
-    private TextView statPerItemTitle;
-    private TextView statPerItemValue;
-
+    private TextView titleName;
     private TextView tvTotals;
     private TextView tvActiveBids;
-    private View emptyState;
-    private RecyclerView rv;
 
-    private List<Auction> allAuctions = new ArrayList<>();
+    private View emptyState;
+    private RecyclerView rvCatalogue;
+
+    private CatalogueAdapter adapter;
+
+    private FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private FirebaseAuth auth = FirebaseAuth.getInstance();
+
+
+    private final List<Auction> all = new ArrayList<>();
+    private final List<Auction> filtered = new ArrayList<>();
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_farmer_dashboard);
 
-        tvName = findViewById(R.id.tvName);
-        TextView tvSubtitle = findViewById(R.id.tvSubtitle);
-        tvSubtitle.setText("Agri Auction Place");
-
-        bindStatViews();
-
+        titleName = findViewById(R.id.titleName);
         tvTotals = findViewById(R.id.tvTotals);
         tvActiveBids = findViewById(R.id.tvActiveBids);
-        emptyState = findViewById(R.id.emptyState);
 
-        rv = findViewById(R.id.rvCatalogue);
-        rv.setLayoutManager(new LinearLayoutManager(this));
-        adapter = new CatalogueAdapter(a -> Ui.toast(this, "Open: " + (a.id == null ? "" : a.id)));
-        rv.setAdapter(adapter);
+        emptyState = findViewById(R.id.emptyState);
+        rvCatalogue = findViewById(R.id.rvCatalogue);
+
+        rvCatalogue.setLayoutManager(new LinearLayoutManager(this));
+//        adapter = new CatalogueAdapter(item -> Ui.toast(this, "Open: " + (item.auctionId == null ? "" : item.auctionId)));
+        adapter = new CatalogueAdapter(item -> {
+            Intent i = new Intent(FarmerDashboardActivity.this, AuctionDetailActivity.class);
+            i.putExtra("auctionId", item.auctionId); // doc id = AUC-000001
+            startActivity(i);
+        });
+        rvCatalogue.setAdapter(adapter);
 
         ImageButton addBtn = findViewById(R.id.addBtn);
-        addBtn.setOnClickListener(v -> {
-            Timestamp end = new Timestamp(System.currentTimeMillis() / 1000 + 3600, 0);
-            repo.createAuction("Carrot", 10, "kg", 50, end, "Vegetables")
-                    .addOnSuccessListener(id -> {
-                        Ui.toast(this, "Created: " + id);
-                        load();
-                    })
-                    .addOnFailureListener(e -> Ui.toast(this, "Create failed: " + e.getMessage()));
-        });
+//        addBtn.setOnClickListener(v -> createSampleAuction());
 
         EditText etSearch = findViewById(R.id.etSearch);
-        etSearch.addTextChangedListener(Ui.simpleWatcher(s -> applyFilter(s)));
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+            @Override public void onTextChanged(CharSequence s, int start, int before, int count) { applyFilter(s.toString()); }
+            @Override public void afterTextChanged(Editable s) {}
+        });
 
-        load();
+        if (repo.auth().getCurrentUser() != null) {
+            String email = repo.auth().getCurrentUser().getEmail();
+            db.collection("users")
+                    .whereEqualTo("email", email)
+                    .get()
+                    .addOnSuccessListener(qs -> {
+                        if (!qs.isEmpty()) {
+                            String name = qs.getDocuments().get(0).getString("fullName");
+                            titleName.setText(name == null ? "Farmer" : name);
+
+                        }
+                    })
+                    .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
+
+//            titleName.setText(email == null ? "Farmer" : email);
+        } else {
+            titleName.setText("Farmer");
+        }
+
+        loadAuctions();
     }
 
-    private void bindStatViews() {
-        View statHighest = findViewById(R.id.statHighest);
-        statHighestTitle = statHighest.findViewById(R.id.statTitle);
-        statHighestValue = statHighest.findViewById(R.id.statValue);
-        statHighestTitle.setText("Highest Bid");
+    private void createSampleAuction() {
+        if (repo.auth().getCurrentUser() == null) {
+            Ui.toast(this, "Please login first");
+            return;
+        }
 
-        View statLowest = findViewById(R.id.statLowest);
-        statLowestTitle = statLowest.findViewById(R.id.statTitle);
-        statLowestValue = statLowest.findViewById(R.id.statValue);
-        statLowestTitle.setText("Lowest Bid");
-
-        View statAvg = findViewById(R.id.statAvg);
-        statAvgTitle = statAvg.findViewById(R.id.statTitle);
-        statAvgValue = statAvg.findViewById(R.id.statValue);
-        statAvgTitle.setText("Avg Bids");
-
-        View statPerItem = findViewById(R.id.statPerItem);
-        statPerItemTitle = statPerItem.findViewById(R.id.statTitle);
-        statPerItemValue = statPerItem.findViewById(R.id.statValue);
-        statPerItemTitle.setText("Per Item");
+        Timestamp end = new Timestamp(System.currentTimeMillis() / 1000 + 3600, 0);
+        repo.createAuction("Tomatoes", 100, "kg", 250, end, "Vegetables")
+                .addOnSuccessListener(id -> {
+                    Ui.toast(this, "Created: " + id);
+                    loadAuctions();
+                })
+                .addOnFailureListener(e -> Ui.toast(this, "Create failed: " + e.getMessage()));
     }
 
-    private void load() {
+    private void loadAuctions() {
+        if (repo.auth().getCurrentUser() == null) {
+            showEmpty(true);
+            tvTotals.setText("Total Items: 0");
+            tvActiveBids.setText("Active Bids: 0");
+            adapter.setItems(new ArrayList<>());
+            return;
+        }
+
         String uid = repo.auth().getCurrentUser().getUid();
-        repo.farmerAuctions(uid).get()
+        long now = System.currentTimeMillis();
+
+        db.collection("auctions")
+                .whereEqualTo("farmerId", uid)
+                .whereIn("status", java.util.Arrays.asList("Active", "Finalizing"))
+                .get()
                 .addOnSuccessListener(qs -> {
-                    allAuctions.clear();
+                    all.clear();
+
                     for (DocumentSnapshot d : qs.getDocuments()) {
                         Auction a = d.toObject(Auction.class);
                         if (a == null) continue;
-                        a.id = d.getId();
-                        allAuctions.add(a);
+
+                        a.auctionId = d.getId();
+
+                        Long end = d.getLong("endTime");
+                        long endMs = end == null ? 0L : end;
+
+                        if (endMs > 0 && endMs <= now) {
+                            db.collection("auctions")
+                                    .document(d.getId())
+                                    .update("status", "Finalizing");
+                        }
+
+                        a.endTime = endMs;
+                        all.add(a);
                     }
-                    applyFilter(null);
-                    updateHeader(uid);
-                    updateStats(allAuctions);
+
+                    applyFilter(getCurrentSearchText());
                 })
-                .addOnFailureListener(e -> {
-                    allAuctions.clear();
-                    applyFilter(null);
-                    Ui.toast(this, "Load failed: " + e.getMessage());
-                    updateStats(allAuctions);
-                });
+                .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
     }
 
-    private void updateHeader(String uid) {
-        String name = "Farmer";
-        if (repo.auth().getCurrentUser() != null && repo.auth().getCurrentUser().getEmail() != null) {
-            name = repo.auth().getCurrentUser().getEmail();
-        }
-        tvName.setText(name);
-    }
 
-    private void updateStats(List<Auction> list) {
-        int totalItems = list == null ? 0 : list.size();
-        int totalBids = 0;
-        double highest = 0;
-        double lowest = 0;
-
-        if (totalItems > 0) {
-            lowest = Double.MAX_VALUE;
-            for (Auction a : list) {
-                totalBids += a.bidCount;
-                if (a.topBid > highest) highest = a.topBid;
-                if (a.topBid > 0 && a.topBid < lowest) lowest = a.topBid;
-            }
-            if (lowest == Double.MAX_VALUE) lowest = 0;
-        }
-
-        double avgBids = totalItems == 0 ? 0 : ((double) totalBids / (double) totalItems);
-
-        statHighestValue.setText(String.format("%.0f LKR", highest));
-        statLowestValue.setText(String.format("%.0f LKR", lowest));
-        statAvgValue.setText(String.format("%.1f", avgBids));
-        statPerItemValue.setText(String.valueOf(totalItems));
-
-        tvTotals.setText(String.format("Total Items: %d", totalItems));
-        tvActiveBids.setText(String.format("Active Bids: %d", totalBids));
+    private String getCurrentSearchText() {
+        EditText et = findViewById(R.id.etSearch);
+        return et == null ? "" : et.getText().toString();
     }
 
     private void applyFilter(String q) {
-        String query = q == null ? "" : q.trim().toLowerCase();
-        List<Auction> filtered = new ArrayList<>();
-        for (Auction a : allAuctions) {
-            String name = a.productName == null ? "" : a.productName.toLowerCase();
-            if (query.isEmpty() || name.contains(query)) {
+        String query = q == null ? "" : q.trim().toLowerCase(Locale.US);
+
+        filtered.clear();
+        for (Auction a : all) {
+            String name = a.productName == null ? "" : a.productName.toLowerCase(Locale.US);
+            String cat = a.category == null ? "" : a.category.toLowerCase(Locale.US);
+
+            if (query.isEmpty() || name.contains(query) || cat.contains(query)) {
                 filtered.add(a);
             }
         }
+
         adapter.setItems(filtered);
 
-        boolean isEmpty = filtered.isEmpty();
-        emptyState.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
-        rv.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+        tvTotals.setText("Total Items: " + filtered.size());
+        tvActiveBids.setText("Active Bids: 0");
 
+        showEmpty(filtered.isEmpty());
         updateStats(filtered);
     }
+
+    private void showEmpty(boolean isEmpty) {
+        emptyState.setVisibility(isEmpty ? View.VISIBLE : View.GONE);
+        rvCatalogue.setVisibility(isEmpty ? View.GONE : View.VISIBLE);
+    }
+
+    private void updateStats(List<Auction> list) {
+        View statHighest = findViewById(R.id.statHighest);
+        View statLowest = findViewById(R.id.statLowest);
+        View statAvg = findViewById(R.id.statAvg);
+        View statPerItem = findViewById(R.id.statPerItem);
+
+        if (statHighest == null || statLowest == null || statAvg == null || statPerItem == null) return;
+
+        TextView hTitle = statHighest.findViewById(R.id.statTitle);
+        TextView hValue = statHighest.findViewById(R.id.statValue);
+        TextView lTitle = statLowest.findViewById(R.id.statTitle);
+        TextView lValue = statLowest.findViewById(R.id.statValue);
+        TextView aTitle = statAvg.findViewById(R.id.statTitle);
+        TextView aValue = statAvg.findViewById(R.id.statValue);
+        TextView pTitle = statPerItem.findViewById(R.id.statTitle);
+        TextView pValue = statPerItem.findViewById(R.id.statValue);
+
+        hTitle.setText("Highest");
+        lTitle.setText("Lowest");
+        aTitle.setText("Average");
+        pTitle.setText("Items");
+
+        if (list.isEmpty()) {
+            hValue.setText("-");
+            lValue.setText("-");
+            aValue.setText("-");
+            pValue.setText("0");
+            return;
+        }
+
+        double max = list.get(0).basePrice;
+        double min = list.get(0).basePrice;
+        double sum = 0;
+
+        for (Auction x : list) {
+            max = Math.max(max, x.basePrice);
+            min = Math.min(min, x.basePrice);
+            sum += x.basePrice;
+        }
+
+        double avg = sum / list.size();
+
+        hValue.setText("Rs " + (long) max);
+        lValue.setText("Rs " + (long) min);
+        aValue.setText("Rs " + (long) avg);
+        pValue.setText(String.valueOf(list.size()));
+    }
+
+    public void addAuction(View view) {
+        showCreateAuctionDialog();
+    }
+
+    private void showCreateAuctionDialog() {
+        android.app.Dialog dialog = new android.app.Dialog(this);
+        dialog.setContentView(R.layout.dialog_create_auction);
+        dialog.setCancelable(true);
+
+        android.view.Window w = dialog.getWindow();
+        if (w != null) {
+            w.setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.WRAP_CONTENT);
+            w.setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(android.graphics.Color.TRANSPARENT));
+        }
+
+        EditText etProductName = dialog.findViewById(R.id.etProductName);
+        EditText etQuantity = dialog.findViewById(R.id.etQuantity);
+        EditText etUnit = dialog.findViewById(R.id.etUnit);
+        EditText etMinPrice = dialog.findViewById(R.id.etMinPrice);
+        EditText etCategory = dialog.findViewById(R.id.etCategory);
+        EditText etNotes = dialog.findViewById(R.id.etNotes);
+        TextView tvEndTime = dialog.findViewById(R.id.tvEndTime);
+
+        Button btnCancel = dialog.findViewById(R.id.btnCancel);
+        Button btnCreate = dialog.findViewById(R.id.btnCreate);
+
+        final long[] endMillis = {0};
+
+        tvEndTime.setOnClickListener(v -> {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+
+            new android.app.DatePickerDialog(this, (view, year, month, day) -> {
+                new android.app.TimePickerDialog(this, (tp, hour, minute) -> {
+                    java.util.Calendar picked = java.util.Calendar.getInstance();
+                    picked.set(year, month, day, hour, minute, 0);
+                    endMillis[0] = picked.getTimeInMillis();
+                    tvEndTime.setText("End time: " + android.text.format.DateFormat.format("yyyy-MM-dd HH:mm", picked));
+                }, c.get(java.util.Calendar.HOUR_OF_DAY), c.get(java.util.Calendar.MINUTE), true).show();
+            }, c.get(java.util.Calendar.YEAR), c.get(java.util.Calendar.MONTH), c.get(java.util.Calendar.DAY_OF_MONTH)).show();
+        });
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        btnCreate.setOnClickListener(v -> {
+            String name = etProductName.getText().toString().trim();
+            String qtyStr = etQuantity.getText().toString().trim();
+            String unit = etUnit.getText().toString().trim();
+            String minPriceStr = etMinPrice.getText().toString().trim();
+            String cat = etCategory.getText().toString().trim();
+            String notes = etNotes.getText().toString().trim();
+
+            if (name.isEmpty()) { toast("Enter product name"); return; }
+            if (qtyStr.isEmpty()) { toast("Enter quantity"); return; }
+            if (unit.isEmpty()) unit = "kg";
+            if (minPriceStr.isEmpty()) { toast("Enter expected min price"); return; }
+            if (endMillis[0] == 0) { toast("Select end time"); return; }
+
+            double qty;
+            double minPrice;
+            try {
+                qty = Double.parseDouble(qtyStr);
+                minPrice = Double.parseDouble(minPriceStr);
+            } catch (Exception e) {
+                toast("Invalid number");
+                return;
+            }
+
+            String finalUnit = unit;
+            db.collection("auctions")
+                    .orderBy("auctionId", Query.Direction.DESCENDING)
+                    .limit(1)
+                    .get()
+                    .addOnSuccessListener(qs -> {
+
+                        int nextNumber = 1;
+
+                        if (!qs.isEmpty()) {
+                            String lastId = qs.getDocuments().get(0).getString("auctionId");
+                            if (lastId != null && lastId.startsWith("AUC-")) {
+                                String numPart = lastId.replace("AUC-", "");
+                                try {
+                                    nextNumber = Integer.parseInt(numPart) + 1;
+                                } catch (Exception ignored) {
+                                    nextNumber = 1;
+                                }
+                            }
+                        }
+
+                        String newAuctionId = String.format("AUC-%06d", nextNumber);
+
+                        Map<String, Object> data = new HashMap<>();
+                        data.put("auctionId", newAuctionId);
+                        data.put("productName", name);
+                        data.put("quantity", qty);
+                        data.put("unit", finalUnit);
+                        data.put("basePrice", minPrice);
+                        data.put("category", cat);
+                        data.put("notes", notes);
+                        data.put("status", "Active");
+                        data.put("endTime", endMillis[0]);
+                        data.put("farmerId", auth.getUid());
+                        data.put("createdAt", FieldValue.serverTimestamp());
+
+                        db.collection("auctions")
+                                .document(newAuctionId)
+                                .set(data)
+                                .addOnSuccessListener(vv -> {
+                                    Toast.makeText(this, "Created: " + newAuctionId, Toast.LENGTH_SHORT).show();
+                                    dialog.dismiss();
+                                    loadAuctions();
+                                })
+                                .addOnFailureListener(e -> {
+                                    Toast.makeText(this, "Create failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                                });
+
+                    })
+                    .addOnFailureListener(e -> {
+                        Toast.makeText(this, "Failed to get last auction: " + e.getMessage(), Toast.LENGTH_SHORT).show();
+                    });
+        });
+
+
+        dialog.show();
+    }
+
+    private void toast(String m) {
+        android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show();
+    }
+
 }

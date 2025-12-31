@@ -1,7 +1,29 @@
 {
   "project_info": {
-    "project_number": "REPLACE_ME",
-    "project_id": "REPLACE_ME"
+    "project_number": "16514570288",
+    "project_id": "agribid-8a8c5",
+    "storage_bucket": "agribid-8a8c5.firebasestorage.app"
   },
-  "client": []
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:16514570288:android:87b6715d6481b815bbf5f5",
+        "android_client_info": {
+          "package_name": "com.agribid.firebase"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCn8HV4lSZStgmHREVQXzZLu8vdYPyE7g0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
 }

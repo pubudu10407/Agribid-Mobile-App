@@ -27,7 +27,7 @@ public class LoginActivity extends AppCompatActivity {
         TextInputEditText email = findViewById(R.id.email);
         TextInputEditText password = findViewById(R.id.password);
         Button btnLogin = findViewById(R.id.btnLogin);
-        TextView goRegister = findViewById(R.id.goRegister);
+        Button goRegister = findViewById(R.id.goRegister);
 
         goRegister.setOnClickListener(v -> startActivity(new Intent(this, RegisterActivity.class)));
 

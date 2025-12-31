@@ -6,7 +6,9 @@
         android:allowBackup="true"
         android:label="AgriBid"
         android:supportsRtl="true"
-        android:theme="@style/Theme.AgriBidFirebase">
+        android:theme="@style/Theme.AgriBidFirebase"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
         <activity android:name=".ui.vendor.WonBidsActivity" />
         <activity android:name=".ui.vendor.FindAuctionsActivity" />
         <activity android:name=".ui.vendor.VendorDashboardActivity" />
@@ -14,11 +16,14 @@
         <activity android:name=".ui.farmer.AuctionDetailActivity" />
         <activity android:name=".ui.farmer.FarmerDashboardActivity" />
         <activity android:name=".ui.RegisterActivity" />
-        <activity android:name=".ui.LoginActivity">
+        <activity
+            android:name=".ui.LoginActivity"
+            android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
     </application>
 </manifest>

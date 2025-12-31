@@ -2,15 +2,17 @@
 <androidx.constraintlayout.widget.ConstraintLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:id="@+id/root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg_light">
+    android:background="#EEF6D5">
 
+    <!-- Header Bar -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/headerBar"
         android:layout_width="0dp"
         android:layout_height="72dp"
-        android:background="@color/brand_700"
+        android:background="#4E7A0B"
         android:paddingStart="14dp"
         android:paddingEnd="14dp"
         app:layout_constraintTop_toTopOf="parent"
@@ -18,70 +20,72 @@
         app:layout_constraintEnd_toEndOf="parent">
 
         <ImageView
-            android:id="@+id/imgLogo"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:src="@drawable/ic_agribid_logo"
+            android:id="@+id/logo"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:src="@drawable/logo"
+            app:tint="@color/surface"
             android:scaleType="centerInside"
-            android:background="@drawable/bg_logo_round"
+            android:background="@drawable/bg_icon_outline"
             android:padding="6dp"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:layout_constraintBottom_toBottomOf="parent"/>
 
         <TextView
-            android:id="@+id/tvName"
+            android:id="@+id/titleName"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:text="Farmer"
-            android:textColor="@android:color/white"
+            android:text="Pubudu Udayanga"
+            android:textColor="#FFFFFF"
             android:textSize="18sp"
             android:textStyle="bold"
             android:maxLines="1"
             android:ellipsize="end"
-            android:layout_marginStart="12dp"
-            app:layout_constraintStart_toEndOf="@id/imgLogo"
-            app:layout_constraintTop_toTopOf="@id/imgLogo"
-            app:layout_constraintEnd_toStartOf="@id/btnProfile" />
+            app:layout_constraintStart_toEndOf="@id/logo"
+            app:layout_constraintTop_toTopOf="@id/logo"
+            app:layout_constraintEnd_toStartOf="@id/profileBtn"
+            android:layout_marginStart="12dp"/>
 
         <TextView
-            android:id="@+id/tvSubtitle"
+            android:id="@+id/subTitle"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
             android:text="Agri Auction Place"
-            android:textColor="@color/brand_100"
+            android:textColor="#DDEAC2"
             android:textSize="13sp"
             android:maxLines="1"
             android:ellipsize="end"
-            android:layout_marginTop="2dp"
-            app:layout_constraintStart_toStartOf="@id/tvName"
-            app:layout_constraintTop_toBottomOf="@id/tvName"
-            app:layout_constraintEnd_toEndOf="@id/tvName" />
+            app:layout_constraintStart_toStartOf="@id/titleName"
+            app:layout_constraintTop_toBottomOf="@id/titleName"
+            app:layout_constraintEnd_toEndOf="@id/titleName"
+            android:layout_marginTop="2dp"/>
 
         <ImageButton
-            android:id="@+id/btnProfile"
+            android:id="@+id/profileBtn"
             android:layout_width="44dp"
             android:layout_height="44dp"
             android:background="@drawable/bg_icon_outline"
             android:src="@drawable/ic_profile"
-            android:tint="@android:color/white"
             android:scaleType="center"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
-
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:tint="#FFFFFF" />
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- Cover Image -->
     <ImageView
-        android:id="@+id/imgCover"
+        android:id="@+id/coverImage"
         android:layout_width="0dp"
         android:layout_height="140dp"
         android:scaleType="centerCrop"
         android:src="@drawable/img_farm_cover"
         app:layout_constraintTop_toBottomOf="@id/headerBar"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"/>
 
+    <!-- Stats Row -->
     <LinearLayout
         android:id="@+id/statsRow"
         android:layout_width="0dp"
@@ -91,73 +95,77 @@
         android:paddingEnd="10dp"
         android:paddingTop="10dp"
         android:paddingBottom="8dp"
-        app:layout_constraintTop_toBottomOf="@id/imgCover"
+        app:layout_constraintTop_toBottomOf="@id/coverImage"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
-        <include
+        <include layout="@layout/view_stat_chip"
             android:id="@+id/statHighest"
-            layout="@layout/view_stat_chip"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1" />
+            android:layout_weight="1"/>
 
-        <Space android:layout_width="8dp" android:layout_height="1dp" />
+        <Space
+            android:layout_width="8dp"
+            android:layout_height="1dp"/>
 
-        <include
+        <include layout="@layout/view_stat_chip"
             android:id="@+id/statLowest"
-            layout="@layout/view_stat_chip"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1" />
+            android:layout_weight="1"/>
 
-        <Space android:layout_width="8dp" android:layout_height="1dp" />
+        <Space
+            android:layout_width="8dp"
+            android:layout_height="1dp"/>
 
-        <include
-            android:id="@+id/statAverage"
-            layout="@layout/view_stat_chip"
+        <include layout="@layout/view_stat_chip"
+            android:id="@+id/statAvg"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1" />
+            android:layout_weight="1"/>
 
-        <Space android:layout_width="8dp" android:layout_height="1dp" />
+        <Space
+            android:layout_width="8dp"
+            android:layout_height="1dp"/>
 
-        <include
+        <include layout="@layout/view_stat_chip"
             android:id="@+id/statPerItem"
-            layout="@layout/view_stat_chip"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_weight="1" />
-
+            android:layout_weight="1"/>
     </LinearLayout>
 
+    <!-- Section title + add button -->
     <TextView
-        android:id="@+id/tvCatalogueTitle"
+        android:id="@+id/catalogueTitle"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:text="My Catalogue"
         android:textStyle="bold"
         android:textSize="20sp"
-        android:textColor="@color/brand_700"
+        android:textColor="#4E7A0B"
         android:paddingStart="14dp"
         android:paddingTop="6dp"
         app:layout_constraintTop_toBottomOf="@id/statsRow"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/btnAdd" />
+        app:layout_constraintEnd_toStartOf="@id/addBtn"/>
 
     <ImageButton
-        android:id="@+id/btnAdd"
+        android:id="@+id/addBtn"
         android:layout_width="38dp"
         android:layout_height="38dp"
         android:layout_marginEnd="14dp"
         android:background="@drawable/bg_round_green"
         android:src="@drawable/ic_add"
-        android:tint="@android:color/white"
+        android:tint="#FFFFFF"
         android:scaleType="center"
-        app:layout_constraintTop_toTopOf="@id/tvCatalogueTitle"
-        app:layout_constraintBottom_toBottomOf="@id/tvCatalogueTitle"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintTop_toTopOf="@id/catalogueTitle"
+        app:layout_constraintBottom_toBottomOf="@id/catalogueTitle"
+        app:layout_constraintEnd_toEndOf="parent"
+        android:onClick="addAuction"/>
 
+    <!-- Search / Filter row -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/searchRow"
         android:layout_width="0dp"
@@ -168,19 +176,19 @@
         android:background="@drawable/bg_card_soft"
         android:paddingStart="12dp"
         android:paddingEnd="12dp"
-        app:layout_constraintTop_toBottomOf="@id/tvCatalogueTitle"
+        app:layout_constraintTop_toBottomOf="@id/catalogueTitle"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintEnd_toEndOf="parent">
 
         <ImageView
-            android:id="@+id/imgSearch"
+            android:id="@+id/searchIcon"
             android:layout_width="22dp"
             android:layout_height="22dp"
             android:src="@drawable/ic_search"
-            android:tint="@color/brand_500"
+            android:tint="#7A8A4A"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:layout_constraintBottom_toBottomOf="parent"/>
 
         <EditText
             android:id="@+id/etSearch"
@@ -189,69 +197,74 @@
             android:hint="Search For Item"
             android:background="@android:color/transparent"
             android:inputType="text"
-            android:textColor="@color/text_primary"
-            android:textColorHint="@color/brand_500"
+            android:textColor="#334015"
+            android:textColorHint="#7A8A4A"
             android:paddingStart="10dp"
             android:singleLine="true"
-            app:layout_constraintStart_toEndOf="@id/imgSearch"
-            app:layout_constraintEnd_toStartOf="@id/btnFilter"
+            app:layout_constraintStart_toEndOf="@id/searchIcon"
+            app:layout_constraintEnd_toStartOf="@id/filterBtn"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
+            app:layout_constraintBottom_toBottomOf="parent"/>
 
         <Button
-            android:id="@+id/btnFilter"
+            android:id="@+id/filterBtn"
             android:layout_width="120dp"
             android:layout_height="36dp"
             android:text="Filter By Date"
             android:textAllCaps="false"
             android:textSize="12sp"
-            android:textColor="@color/brand_700"
+            android:textColor="#4E7A0B"
             android:background="@drawable/bg_btn_outline_green"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:layout_constraintBottom_toBottomOf="parent" />
-
+            app:layout_constraintBottom_toBottomOf="parent"/>
     </androidx.constraintlayout.widget.ConstraintLayout>
 
+    <!-- Small info row -->
     <TextView
         android:id="@+id/tvTotals"
         android:layout_width="0dp"
         android:layout_height="wrap_content"
         android:text="Total Items: 0"
-        android:textColor="@color/brand_700"
+        android:textColor="#4E7A0B"
         android:textSize="12sp"
         android:paddingStart="14dp"
         android:paddingTop="10dp"
         app:layout_constraintTop_toBottomOf="@id/searchRow"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toStartOf="@id/tvActiveBids" />
+        app:layout_constraintEnd_toStartOf="@id/tvActiveBids"/>
 
     <TextView
         android:id="@+id/tvActiveBids"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:text="Active Bids: 0"
-        android:textColor="@color/brand_700"
+        android:textColor="#4E7A0B"
         android:textSize="12sp"
         android:paddingEnd="14dp"
         android:paddingTop="10dp"
         app:layout_constraintTop_toTopOf="@id/tvTotals"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintEnd_toEndOf="parent"/>
 
+    <!-- Scrollable list -->
+
+    <!-- Empty state overlay (show/hide from code) -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvCatalogue"
         android:layout_width="0dp"
         android:layout_height="0dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
-        android:paddingTop="10dp"
-        android:paddingBottom="14dp"
         android:clipToPadding="false"
+        android:paddingStart="14dp"
+        android:paddingTop="10dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="14dp"
         app:layoutManager="androidx.recyclerview.widget.LinearLayoutManager"
-        app:layout_constraintTop_toBottomOf="@id/tvTotals"
         app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintHorizontal_bias="0.0"
         app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintEnd_toEndOf="parent" />
+        app:layout_constraintTop_toBottomOf="@id/tvTotals"
+        app:layout_constraintVertical_bias="0.0" />
 
     <LinearLayout
         android:id="@+id/emptyState"
@@ -269,7 +282,7 @@
             android:layout_width="80dp"
             android:layout_height="80dp"
             android:src="@drawable/ic_empty"
-            android:tint="@color/brand_300" />
+            app:tint="@color/brand_700"/>
 
         <TextView
             android:layout_width="wrap_content"
@@ -277,17 +290,16 @@
             android:text="No items yet"
             android:textStyle="bold"
             android:textSize="16sp"
-            android:textColor="@color/brand_700"
-            android:layout_marginTop="10dp" />
+            android:textColor="#4E7A0B"
+            android:layout_marginTop="10dp"/>
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="Tap + to add your first auction item."
             android:textSize="13sp"
-            android:textColor="@color/brand_500"
-            android:layout_marginTop="4dp" />
-
+            android:textColor="#6F7F43"
+            android:layout_marginTop="4dp"/>
     </LinearLayout>
 
 </androidx.constraintlayout.widget.ConstraintLayout>

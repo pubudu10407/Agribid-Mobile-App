@@ -29,7 +29,8 @@ public class RegisterActivity extends AppCompatActivity {
         TextInputEditText password = findViewById(R.id.password);
         RadioButton rFarmer = findViewById(R.id.rFarmer);
         Button btnRegister = findViewById(R.id.btnRegister);
-        TextView goLogin = findViewById(R.id.goLogin);
+        Button goLogin = findViewById(R.id.goLogin);
+
 
         goLogin.setOnClickListener(v -> finish());
 
