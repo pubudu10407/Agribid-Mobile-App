@@ -17,4 +17,5 @@
     <color name="Active">#4CAF50</color>
     <color name="finalizing">#FF9800</color>
     <color name="expired">#950606</color>
+    <color name="transparent">#00000000</color>
 </resources>

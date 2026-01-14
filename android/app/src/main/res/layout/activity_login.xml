@@ -122,7 +122,8 @@
                     android:layout_width="22dp"
                     android:layout_height="22dp"
                     android:src="@drawable/ic_eye"
-                    android:contentDescription="Show password"/>
+                    android:contentDescription="Show password"
+                    android:onClick="showPassword"/>
             </LinearLayout>
 
             <Button

@@ -4,8 +4,9 @@ import androidx.appcompat.app.AppCompatActivity;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.InputType;
+import android.view.View;
 import android.widget.Button;
-import android.widget.TextView;
 
 import com.agribid.firebase.R;
 import com.agribid.firebase.data.Repo;
@@ -60,4 +61,26 @@ public class LoginActivity extends AppCompatActivity {
         }
         finish();
     }
+
+    public void showPassword(View view) {
+
+        TextInputEditText password = findViewById(R.id.password);
+
+        if (password.getInputType() ==
+                (InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD)) {
+
+            // Show password
+            password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD);
+
+        } else {
+
+            // Hide password
+            password.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        }
+
+        // Move cursor to end
+        password.setSelection(password.getText().length());
+    }
+
+
 }

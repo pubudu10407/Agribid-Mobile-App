@@ -1,21 +1,40 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="com.agribid.firebase">
+
     <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <application
         android:allowBackup="true"
-        android:label="AgriBid"
-        android:supportsRtl="true"
-        android:theme="@style/Theme.AgriBidFirebase"
         android:icon="@mipmap/ic_launcher"
-        android:roundIcon="@mipmap/ic_launcher_round">
-        <activity android:name=".ui.vendor.WonBidsActivity" />
-        <activity android:name=".ui.vendor.FindAuctionsActivity" />
-        <activity android:name=".ui.vendor.VendorDashboardActivity" />
-        <activity android:name=".ui.farmer.FinalizeActivity" />
-        <activity android:name=".ui.farmer.AuctionDetailActivity" />
-        <activity android:name=".ui.farmer.FarmerDashboardActivity" />
+        android:label="AgriBid"
+        android:roundIcon="@mipmap/ic_launcher_round"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.AgriBidFirebase">
+
         <activity android:name=".ui.RegisterActivity" />
+
+        <activity android:name=".ui.common.MapPickerOsmActivity" />
+
+        <!-- Farmer -->
+        <activity android:name=".ui.farmer.FarmerDashboardActivity" />
+        <activity android:name=".ui.farmer.AuctionDetailActivity" />
+        <activity android:name=".ui.farmer.FinalizeActivity" />
+
+        <!-- Vendor -->
+        <activity android:name=".ui.vendor.VendorDashboardActivity" />
+        <activity android:name=".ui.vendor.FindAuctionsActivity" />
+        <activity android:name=".ui.vendor.AuctionDetailVendorActivity" />
+        <activity android:name=".ui.vendor.WonBidsActivity" />
+
+
+        <uses-library
+            android:name="org.apache.http.legacy"
+            android:required="false" />
+
         <activity
             android:name=".ui.LoginActivity"
             android:exported="true">

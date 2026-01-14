@@ -5,10 +5,11 @@ import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
 import android.view.View;
+import android.widget.ArrayAdapter;
+import android.widget.AutoCompleteTextView;
 import android.widget.Button;
 import android.widget.EditText;
 import android.widget.ImageButton;
-import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -26,6 +27,14 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+
+//_____________________________add for map______________________________________
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.agribid.firebase.ui.common.MapPickerOsmActivity;
+import com.agribid.firebase.util.Nominatim;
+//_____________________________add for map______________________________________
+
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,6 +59,16 @@ public class FarmerDashboardActivity extends AppCompatActivity {
     private FirebaseAuth auth = FirebaseAuth.getInstance();
 
 
+    //---------------------------added for map---------------------------------
+    private double selectedLat = Double.NaN;
+    private double selectedLng = Double.NaN;
+    private String selectedAddress = "";
+
+    private ActivityResultLauncher<Intent> osmPickerLauncher;
+    private TextView dialogTvLocation;
+
+    //---------------------------added for map---------------------------------
+
     private final List<Auction> all = new ArrayList<>();
     private final List<Auction> filtered = new ArrayList<>();
 
@@ -64,6 +83,49 @@ public class FarmerDashboardActivity extends AppCompatActivity {
 
         emptyState = findViewById(R.id.emptyState);
         rvCatalogue = findViewById(R.id.rvCatalogue);
+
+        //---------------------------added for map---------------------------------
+        osmPickerLauncher = registerForActivityResult(
+                new ActivityResultContracts.StartActivityForResult(),
+                result -> {
+                    if (result.getResultCode() == RESULT_OK && result.getData() != null) {
+
+                        selectedLat = result.getData().getDoubleExtra(MapPickerOsmActivity.EXTRA_LAT, Double.NaN);
+                        selectedLng = result.getData().getDoubleExtra(MapPickerOsmActivity.EXTRA_LNG, Double.NaN);
+
+                        if (dialogTvLocation != null && !Double.isNaN(selectedLat) && !Double.isNaN(selectedLng)) {
+                            dialogTvLocation.setText(String.format(Locale.US,
+                                    "Selected: %.6f, %.6f (loading place...)", selectedLat, selectedLng));
+                        }
+
+                        // Reverse geocode (optional, but useful)
+                        Nominatim.reverse(selectedLat, selectedLng, new Nominatim.Callback() {
+                            @Override
+                            public void onResult(String address) {
+                                selectedAddress = address;
+                                runOnUiThread(() -> {
+                                    if (dialogTvLocation != null) {
+                                        dialogTvLocation.setText(address);
+                                    }
+                                });
+                            }
+
+                            @Override
+                            public void onError(String msg) {
+                                selectedAddress = "";
+                                runOnUiThread(() -> {
+                                    if (dialogTvLocation != null) {
+                                        dialogTvLocation.setText(String.format(Locale.US,
+                                                "Selected: %.6f, %.6f", selectedLat, selectedLng));
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }
+        );
+        //---------------------------added for map---------------------------------
+
 
         rvCatalogue.setLayoutManager(new LinearLayoutManager(this));
 //        adapter = new CatalogueAdapter(item -> Ui.toast(this, "Open: " + (item.auctionId == null ? "" : item.auctionId)));
@@ -153,6 +215,7 @@ public class FarmerDashboardActivity extends AppCompatActivity {
                             db.collection("auctions")
                                     .document(d.getId())
                                     .update("status", "Finalizing");
+
                         }
 
                         a.endTime = endMs;
@@ -262,14 +325,58 @@ public class FarmerDashboardActivity extends AppCompatActivity {
 
         EditText etProductName = dialog.findViewById(R.id.etProductName);
         EditText etQuantity = dialog.findViewById(R.id.etQuantity);
-        EditText etUnit = dialog.findViewById(R.id.etUnit);
+//        EditText etUnit = dialog.findViewById(R.id.etUnit);
+        AutoCompleteTextView ddUnit = dialog.findViewById(R.id.ddUnit);
+        AutoCompleteTextView ddCategory = dialog.findViewById(R.id.ddCategory);
+
+        // Unit dropdown
+        String[] units = {"Kg", "Ton", "Boxes"};
+        ArrayAdapter<String> unitAdapter =
+                new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, units);
+        ddUnit.setAdapter(unitAdapter);
+        ddUnit.setText("Kg", false); // default
+
+// Category dropdown
+        String[] categories = {
+                "Vegetables",
+                "Fruits",
+                "Spices",
+                "Grains",
+                "Pulses",
+                "Herbs",
+                "Seeds",
+                "Other"
+        };
+
+        ArrayAdapter<String> catAdapter =
+                new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, categories);
+        ddCategory.setAdapter(catAdapter);
+
+
         EditText etMinPrice = dialog.findViewById(R.id.etMinPrice);
-        EditText etCategory = dialog.findViewById(R.id.etCategory);
+//        EditText etCategory = dialog.findViewById(R.id.etCategory);
         EditText etNotes = dialog.findViewById(R.id.etNotes);
         TextView tvEndTime = dialog.findViewById(R.id.tvEndTime);
 
         Button btnCancel = dialog.findViewById(R.id.btnCancel);
         Button btnCreate = dialog.findViewById(R.id.btnCreate);
+
+        //---------------------------added for map---------------------------------
+        TextView tvLocation = dialog.findViewById(R.id.tvLocation);
+        dialogTvLocation = tvLocation;
+
+        // reset per dialog open
+        selectedLat = Double.NaN;
+        selectedLng = Double.NaN;
+        selectedAddress = "";
+
+        tvLocation.setOnClickListener(v -> {
+            Intent i = new Intent(FarmerDashboardActivity.this, MapPickerOsmActivity.class);
+            osmPickerLauncher.launch(i);
+        });
+
+        //---------------------------added for map---------------------------------
+
 
         final long[] endMillis = {0};
 
@@ -291,9 +398,11 @@ public class FarmerDashboardActivity extends AppCompatActivity {
         btnCreate.setOnClickListener(v -> {
             String name = etProductName.getText().toString().trim();
             String qtyStr = etQuantity.getText().toString().trim();
-            String unit = etUnit.getText().toString().trim();
+//            String unit = etUnit.getText().toString().trim();
+            String unit = ddUnit.getText().toString().trim();
             String minPriceStr = etMinPrice.getText().toString().trim();
-            String cat = etCategory.getText().toString().trim();
+//            String cat = etCategory.getText().toString().trim();
+            String cat = ddCategory.getText().toString().trim();
             String notes = etNotes.getText().toString().trim();
 
             if (name.isEmpty()) { toast("Enter product name"); return; }
@@ -347,6 +456,16 @@ public class FarmerDashboardActivity extends AppCompatActivity {
                         data.put("endTime", endMillis[0]);
                         data.put("farmerId", auth.getUid());
                         data.put("createdAt", FieldValue.serverTimestamp());
+                        data.put("farmerLat", selectedLat);
+                        data.put("farmerLng", selectedLng);
+                        data.put("farmerAddress", selectedAddress); // optional but nice
+
+
+                        if (Double.isNaN(selectedLat) || Double.isNaN(selectedLng)) {
+                            toast("Select location");
+                            return;
+                        }
+
 
                         db.collection("auctions")
                                 .document(newAuctionId)

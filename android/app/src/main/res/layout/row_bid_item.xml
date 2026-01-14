@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.cardview.widget.CardView
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginBottom="10dp"
+    app:cardCornerRadius="14dp"
+    app:cardElevation="3dp"
+    app:cardUseCompatPadding="true"
+    android:background="@android:color/transparent">
+
+    <androidx.constraintlayout.widget.ConstraintLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_card_soft"
+        android:padding="12dp">
+
+        <TextView
+            android:id="@+id/tvVendorName"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="Vendor Name"
+            android:textStyle="bold"
+            android:textSize="15sp"
+            android:textColor="#334015"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintEnd_toStartOf="@id/tvBidPrice"
+            app:layout_constraintTop_toTopOf="parent"/>
+
+        <TextView
+            android:id="@+id/tvBidPrice"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="Rs 220"
+            android:textStyle="bold"
+            android:textSize="15sp"
+            android:textColor="#4E7A0B"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toTopOf="parent"/>
+
+        <TextView
+            android:id="@+id/tvDeliveryTime"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="Delivery: 2 days"
+            android:textSize="12sp"
+            android:textColor="#6F7F43"
+            app:layout_constraintStart_toStartOf="@id/tvVendorName"
+            app:layout_constraintTop_toBottomOf="@id/tvVendorName"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginTop="4dp"/>
+
+        <TextView
+            android:id="@+id/tvBidNote"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:text="Note: Can deliver tomorrow morning."
+            android:textSize="12sp"
+            android:textColor="#334015"
+            app:layout_constraintStart_toStartOf="@id/tvVendorName"
+            app:layout_constraintTop_toBottomOf="@id/tvDeliveryTime"
+            app:layout_constraintEnd_toEndOf="parent"
+            android:layout_marginTop="6dp"/>
+
+        <Button
+            android:id="@+id/btnSelectWinner"
+            android:layout_width="wrap_content"
+            android:layout_height="36dp"
+            android:text="Select Winner"
+            android:textAllCaps="false"
+            android:textSize="12sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_btn_primary"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvBidNote"
+            android:layout_marginTop="10dp"/>
+
+        <TextView
+            android:id="@+id/tvWinnerBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="30dp"
+            android:paddingStart="10dp"
+            android:paddingEnd="10dp"
+            android:gravity="center"
+            android:text="WINNER"
+            android:textStyle="bold"
+            android:textSize="11sp"
+            android:textColor="#FFFFFF"
+            android:background="@drawable/bg_status_winner"
+            android:visibility="gone"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/tvBidNote"
+            android:layout_marginTop="10dp"/>
+
+    </androidx.constraintlayout.widget.ConstraintLayout>
+</androidx.cardview.widget.CardView>

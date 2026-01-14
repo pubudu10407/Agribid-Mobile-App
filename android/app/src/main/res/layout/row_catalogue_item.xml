@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.constraintlayout.widget.ConstraintLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_card_soft"
+    android:padding="12dp"
+    android:layout_marginBottom="10dp">
+
+    <TextView
+        android:id="@+id/tvTitle"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:text="Tomatoes"
+        android:textStyle="bold"
+        android:textSize="16sp"
+        android:textColor="@color/brand_900"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent"
+        app:layout_constraintEnd_toEndOf="@id/tvStatus"/>
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="80dp"
+        android:layout_height="wrap_content"
+        android:text="Active"
+        android:background="@drawable/bg_active_card"
+        android:textColor="@color/white"
+        android:textStyle="bold"
+        android:textSize="16sp"
+        android:textAlignment="center"
+        app:layout_constraintEnd_toEndOf="parent"
+        tools:ignore="MissingConstraints" />
+
+    <TextView
+        android:id="@+id/tvSub1"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:text="100 kg"
+        android:textSize="12sp"
+        android:textColor="#6F7F43"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvTitle"
+        app:layout_constraintEnd_toStartOf="@id/tvSub2"
+        android:layout_marginTop="6dp"/>
+
+    <TextView
+        android:id="@+id/tvNote"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:text="100 kg"
+        android:textSize="12sp"
+        android:textColor="#6F7F43"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@id/tvSub1"
+        app:layout_constraintEnd_toStartOf="@id/tvSub2"
+        android:layout_marginTop="6dp"/>
+
+    <TextView
+        android:id="@+id/tvSub2"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:text="Rs 250"
+        android:textStyle="bold"
+        android:textSize="13sp"
+        android:textColor="@color/brand_700"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintBaseline_toBaselineOf="@id/tvSub1"/>
+</androidx.constraintlayout.widget.ConstraintLayout>
