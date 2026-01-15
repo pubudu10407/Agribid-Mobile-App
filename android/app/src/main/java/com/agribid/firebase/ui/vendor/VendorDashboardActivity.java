@@ -60,22 +60,30 @@ public class VendorDashboardActivity extends AppCompatActivity {
         titleName = findViewById(R.id.titleName);
 
 
-        if (repo.auth().getCurrentUser() != null) {
-            String email = repo.auth().getCurrentUser().getEmail();
-            db.collection("users")
-                    .whereEqualTo("email", email)
-                    .get()
-                    .addOnSuccessListener(qs -> {
-                        if (!qs.isEmpty()) {
-                            String name = qs.getDocuments().get(0).getString("fullName");
-                            titleName.setText(name == null ? "Vendor" : name);
+        if (auth.getCurrentUser() != null) {
+            String uid = auth.getCurrentUser().getUid();
 
+            db.collection("users")
+                    .document(uid) // ✅ user doc id is uid
+                    .get()
+                    .addOnSuccessListener(doc -> {
+                        if (doc.exists()) {
+                            String name = doc.getString("fullName");
+                            if (name == null || name.trim().isEmpty()) name = doc.getString("name");
+                            titleName.setText(name == null ? "Vendor" : name);
+                        } else {
+                            titleName.setText("Vendor");
                         }
                     })
-                    .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
+                    .addOnFailureListener(e -> {
+                        titleName.setText("Vendor");
+                        Ui.toast(this, "User load failed: " + e.getMessage());
+                    });
+
         } else {
             titleName.setText("Vendor");
         }
+
     }
 
 

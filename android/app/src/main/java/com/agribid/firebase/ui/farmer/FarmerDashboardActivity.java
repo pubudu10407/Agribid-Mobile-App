@@ -12,6 +12,8 @@ import android.widget.EditText;
 import android.widget.ImageButton;
 import android.widget.TextView;
 import android.widget.Toast;
+import android.os.Handler;
+import android.os.Looper;
 
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.recyclerview.widget.LinearLayoutManager;
@@ -27,6 +29,9 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FieldValue;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.QuerySnapshot;
+
 
 //_____________________________add for map______________________________________
 import androidx.activity.result.ActivityResultLauncher;
@@ -54,9 +59,14 @@ public class FarmerDashboardActivity extends AppCompatActivity {
     private RecyclerView rvCatalogue;
 
     private CatalogueAdapter adapter;
+    private ListenerRegistration auctionsReg;
+
 
     private FirebaseFirestore db = FirebaseFirestore.getInstance();
     private FirebaseAuth auth = FirebaseAuth.getInstance();
+    private Handler expireHandler = new Handler(Looper.getMainLooper());
+    private Runnable expireRunnable;
+    private boolean expireRunning = false;
 
 
     //---------------------------added for map---------------------------------
@@ -146,26 +156,32 @@ public class FarmerDashboardActivity extends AppCompatActivity {
             @Override public void afterTextChanged(Editable s) {}
         });
 
-        if (repo.auth().getCurrentUser() != null) {
-            String email = repo.auth().getCurrentUser().getEmail();
-            db.collection("users")
-                    .whereEqualTo("email", email)
-                    .get()
-                    .addOnSuccessListener(qs -> {
-                        if (!qs.isEmpty()) {
-                            String name = qs.getDocuments().get(0).getString("fullName");
-                            titleName.setText(name == null ? "Farmer" : name);
+        if (auth.getCurrentUser() != null) {
+            String uid = auth.getCurrentUser().getUid();
 
+            db.collection("users")
+                    .document(uid) // ✅ user doc id is uid
+                    .get()
+                    .addOnSuccessListener(doc -> {
+                        if (doc.exists()) {
+                            String name = doc.getString("fullName");
+                            if (name == null || name.trim().isEmpty()) name = doc.getString("name");
+                            titleName.setText(name == null ? "Farmer" : name);
+                        } else {
+                            titleName.setText("Farmer");
                         }
                     })
-                    .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
+                    .addOnFailureListener(e -> {
+                        titleName.setText("Farmer");
+                        Ui.toast(this, "User load failed: " + e.getMessage());
+                    });
 
-//            titleName.setText(email == null ? "Farmer" : email);
         } else {
             titleName.setText("Farmer");
         }
 
-        loadAuctions();
+
+        attachAuctionsListener();
     }
 
     private void createSampleAuction() {
@@ -178,12 +194,12 @@ public class FarmerDashboardActivity extends AppCompatActivity {
         repo.createAuction("Tomatoes", 100, "kg", 250, end, "Vegetables")
                 .addOnSuccessListener(id -> {
                     Ui.toast(this, "Created: " + id);
-                    loadAuctions();
+                    attachAuctionsListener();
                 })
                 .addOnFailureListener(e -> Ui.toast(this, "Create failed: " + e.getMessage()));
     }
 
-    private void loadAuctions() {
+    private void attachAuctionsListener() {
         if (repo.auth().getCurrentUser() == null) {
             showEmpty(true);
             tvTotals.setText("Total Items: 0");
@@ -195,37 +211,49 @@ public class FarmerDashboardActivity extends AppCompatActivity {
         String uid = repo.auth().getCurrentUser().getUid();
         long now = System.currentTimeMillis();
 
-        db.collection("auctions")
+        // remove old listener if exists (avoid duplicates)
+        if (auctionsReg != null) {
+            auctionsReg.remove();
+            auctionsReg = null;
+        }
+
+        auctionsReg = db.collection("auctions")
                 .whereEqualTo("farmerId", uid)
                 .whereIn("status", java.util.Arrays.asList("Active", "Finalizing"))
-                .get()
-                .addOnSuccessListener(qs -> {
+                .addSnapshotListener(( qs,  e) -> {
+                    if (e != null) {
+                        Ui.toast(this, "Live load failed: " + e.getMessage());
+                        return;
+                    }
+
                     all.clear();
 
-                    for (DocumentSnapshot d : qs.getDocuments()) {
-                        Auction a = d.toObject(Auction.class);
-                        if (a == null) continue;
+                    if (qs != null) {
+                        for (DocumentSnapshot d : qs.getDocuments()) {
+                            Auction a = d.toObject(Auction.class);
+                            if (a == null) continue;
 
-                        a.auctionId = d.getId();
+                            a.auctionId = d.getId();
 
-                        Long end = d.getLong("endTime");
-                        long endMs = end == null ? 0L : end;
+                            Long end = d.getLong("endTime");
+                            long endMs = end == null ? 0L : end;
 
-                        if (endMs > 0 && endMs <= now) {
-                            db.collection("auctions")
-                                    .document(d.getId())
-                                    .update("status", "Finalizing");
+                            // OPTIONAL: if expired, update status to Finalizing (careful: this causes write)
+                            if (endMs > 0 && endMs <= now) {
+                                db.collection("auctions")
+                                        .document(d.getId())
+                                        .update("status", "Finalizing");
+                            }
 
+                            a.endTime = endMs;
+                            all.add(a);
                         }
-
-                        a.endTime = endMs;
-                        all.add(a);
                     }
 
                     applyFilter(getCurrentSearchText());
-                })
-                .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
+                });
     }
+
 
 
     private String getCurrentSearchText() {
@@ -473,7 +501,7 @@ public class FarmerDashboardActivity extends AppCompatActivity {
                                 .addOnSuccessListener(vv -> {
                                     Toast.makeText(this, "Created: " + newAuctionId, Toast.LENGTH_SHORT).show();
                                     dialog.dismiss();
-                                    loadAuctions();
+                                    attachAuctionsListener();
                                 })
                                 .addOnFailureListener(e -> {
                                     Toast.makeText(this, "Create failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -492,5 +520,79 @@ public class FarmerDashboardActivity extends AppCompatActivity {
     private void toast(String m) {
         android.widget.Toast.makeText(this, m, android.widget.Toast.LENGTH_SHORT).show();
     }
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        attachAuctionsListener(); // ✅ realtime updates start here
+        startExpiryWatcher();    // ✅ time-based checking
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (auctionsReg != null) {
+            auctionsReg.remove(); // ✅ stop listening when page not visible
+            auctionsReg = null;
+        }
+
+        stopExpiryWatcher();       // ✅ stop timer
+        if (auctionsReg != null) {
+            auctionsReg.remove();
+            auctionsReg = null;
+        }
+    }
+
+    private void startExpiryWatcher() {
+        if (expireRunning) return;
+        expireRunning = true;
+
+        expireRunnable = new Runnable() {
+            @Override
+            public void run() {
+                checkAndFinalizeExpiredAuctions();
+                // run again every 30 seconds (you can change to 60_000 for 1 minute)
+                expireHandler.postDelayed(this, 5_000);
+            }
+        };
+
+        expireHandler.post(expireRunnable);
+    }
+
+    private void stopExpiryWatcher() {
+        expireRunning = false;
+        if (expireRunnable != null) expireHandler.removeCallbacks(expireRunnable);
+        expireRunnable = null;
+    }
+
+    private void checkAndFinalizeExpiredAuctions() {
+        if (auth.getCurrentUser() == null) return;
+
+        long now = System.currentTimeMillis();
+
+        // batch updates reduce writes & speed up
+        com.google.firebase.firestore.WriteBatch batch = db.batch();
+        boolean hasUpdates = false;
+
+        for (Auction a : all) {
+            if (a == null) continue;
+
+            String status = a.status;
+            long endMs = a.endTime;
+
+            if ("Active".equalsIgnoreCase(status) && endMs > 0 && endMs <= now) {
+                batch.update(db.collection("auctions").document(a.auctionId), "status", "Finalizing");
+                hasUpdates = true;
+            }
+        }
+
+        if (hasUpdates) {
+            batch.commit()
+                    .addOnFailureListener(e -> Ui.toast(this, "Finalize failed: " + e.getMessage()));
+        }
+    }
+
+
+
 
 }
