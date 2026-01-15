@@ -53,7 +53,7 @@ public class VendorDashboardActivity extends AppCompatActivity {
         viewPager.setAdapter(pagerAdapter);
 
         new com.google.android.material.tabs.TabLayoutMediator(tabLayout, viewPager,
-                (tab, position) -> tab.setText(position == 0 ? "Live Auctions" : "My Bids")
+                (tab, position) -> tab.setText(position == 0 ? "Live Auctions" : position == 1 ?"My Bids" : "Notifications")
         ).attach();
 
 

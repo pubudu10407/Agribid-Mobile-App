@@ -260,16 +260,6 @@ android:background="#EEF6D5">
             android:layout_marginTop="12dp">
 
             <Button
-                android:id="@+id/btnEdit"
-                android:layout_width="0dp"
-                android:layout_height="44dp"
-                android:layout_weight="1"
-                android:text="Edit"
-                android:textAllCaps="false"
-                android:textColor="#4E7A0B"
-                android:background="@drawable/bg_btn_outline_green"/>
-
-            <Button
                 android:id="@+id/btnFinalize"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
@@ -280,7 +270,7 @@ android:background="#EEF6D5">
                 android:textColor="#FFFFFF"
                 android:background="@drawable/bg_btn_primary"/>
 
-            <Button
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEnd"
                 android:layout_width="0dp"
                 android:layout_height="44dp"
@@ -289,7 +279,20 @@ android:background="#EEF6D5">
                 android:text="End"
                 android:textAllCaps="false"
                 android:textColor="#FFFFFF"
-                android:background="@drawable/bg_btn_danger"/>
+                app:backgroundTint="#FF7400"
+                android:background="@drawable/bg_btn_primary"/>
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnDelete"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:layout_marginStart="10dp"
+                android:text="Delete"
+                android:textAllCaps="false"
+                android:textColor="#FFFFFF"
+                android:background="@drawable/bg_btn_danger"
+                app:backgroundTint="#C62828"/>
         </LinearLayout>
 
         <!-- Bids section title -->

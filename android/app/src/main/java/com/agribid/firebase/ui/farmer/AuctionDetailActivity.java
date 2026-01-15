@@ -1,6 +1,7 @@
 package com.agribid.firebase.ui.farmer;
 
 import android.annotation.SuppressLint;
+import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.TextView;
@@ -15,22 +16,30 @@ import com.agribid.firebase.ui.vendor.VendorBidAdapter;
 import com.agribid.firebase.util.Ui;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
+import com.google.firebase.firestore.Query;
+
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 
 public class AuctionDetailActivity extends AppCompatActivity {
 
     private FirebaseFirestore db;
-    private String auctionId;
+    private String auctionId, productNmae;
 
     private TextView tvAuctionId, tvProduct, tvQty, tvBasePrice, tvCategory, tvStatus, tvEndTime, tvNotes;
 
     private RecyclerView rvBids;
     private View emptyBids;
     private VendorBidAdapter bidAdapter;
+    private ListenerRegistration auctionReg;
+    private ListenerRegistration bidsReg;
+
 
     private final List<Bid> allBids = new ArrayList<>();
 
@@ -50,9 +59,12 @@ public class AuctionDetailActivity extends AppCompatActivity {
 
         bindViews();
         setupBidsList();
+        findViewById(R.id.btnDelete).setOnClickListener(v -> deleteAuction());
+//        findViewById(R.id.btnFinalize).setOnClickListener(v -> finalizeAuction());
+//        findViewById(R.id.btnEnd).setOnClickListener(v -> endAuctionNow());
 
-        loadAuction();
-        loadBids(auctionId);
+        listenAuctionRealtime();
+        listenBidsRealtime();
     }
 
     private void bindViews() {
@@ -92,13 +104,24 @@ public class AuctionDetailActivity extends AppCompatActivity {
     }
 
     @SuppressLint("SetTextI18n")
-    private void loadAuction() {
-        db.collection("auctions")
+    private void listenAuctionRealtime() {
+
+        if (auctionReg != null) auctionReg.remove();
+
+        auctionReg = db.collection("auctions")
                 .document(auctionId)
-                .get()
-                .addOnSuccessListener(doc -> {
-                    if (!doc.exists()) {
-                        Ui.toast(this, "Auction not found");
+                .addSnapshotListener((doc, e) -> {
+                    if (e != null) {
+                        Ui.toast(this, "Auction realtime failed: " + e.getMessage());
+                        return;
+                    }
+
+                    if (doc == null || !doc.exists()) {
+                        Ui.toast(this, "Auction not available");
+                        // auction deleted -> go dashboard
+                        Intent i = new Intent(this, FarmerDashboardActivity.class);
+                        i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
                         finish();
                         return;
                     }
@@ -110,6 +133,8 @@ public class AuctionDetailActivity extends AppCompatActivity {
                     String cat = doc.getString("category");
                     String status = doc.getString("status");
                     Long endMs = doc.getLong("endTime");
+
+                    productNmae = product;
 
                     tvProduct.setText(product == null ? "-" : product);
                     tvQty.setText(((qty == null) ? 0 : qty) + " " + (unit == null ? "" : unit));
@@ -132,39 +157,118 @@ public class AuctionDetailActivity extends AppCompatActivity {
                         tvEndTime.setText("-");
                     }
 
-                    if (tvNotes != null) {
-                        String notes = doc.getString("notes");
-                        tvNotes.setText(notes == null ? "-" : notes);
-                    }
-                })
-                .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
+                    String notes = doc.getString("notes");
+                    tvNotes.setText(notes == null ? "-" : notes);
+                });
     }
 
-    private void loadBids(String auctionId) {
-        db.collection("bids")
+
+    private void listenBidsRealtime() {
+
+        if (bidsReg != null) bidsReg.remove();
+
+        bidsReg = db.collection("bids")
                 .whereEqualTo("auctionId", auctionId)
-                .get()
-                .addOnSuccessListener(qs -> {
+                .orderBy("createdAt", Query.Direction.DESCENDING) // newest first
+                .addSnapshotListener((qs, e) -> {
+                    if (e != null) {
+                        Ui.toast(this, "Bids realtime failed: " + e.getMessage());
+                        return;
+                    }
+
                     allBids.clear();
 
-                    for (DocumentSnapshot d : qs.getDocuments()) {
-                        Bid b = d.toObject(Bid.class);
-                        if (b == null) continue;
+                    if (qs != null) {
+                        for (DocumentSnapshot d : qs.getDocuments()) {
+                            Bid b = d.toObject(Bid.class);
+                            if (b == null) continue;
 
-                        b.bidId = d.getString("bidId");
-                        if (b.bidId == null) b.bidId = d.getId();
+                            b.bidId = d.getString("bidId");
+                            if (b.bidId == null) b.bidId = d.getId();
 
-                        allBids.add(b);
+                            allBids.add(b);
+                        }
                     }
 
                     bidAdapter.setItems(allBids);
                     showEmptyBids(allBids.isEmpty());
-                })
-                .addOnFailureListener(e -> Ui.toast(this, "Load bids failed: " + e.getMessage()));
+                });
     }
+
 
     private void showEmptyBids(boolean empty) {
         emptyBids.setVisibility(empty ? View.VISIBLE : View.GONE);
         rvBids.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
+
+    private void deleteAuction() {
+        Ui.confirm(
+                this,
+                "Delete Auction",
+                "This will permanently remove the auction and all bids. Continue?",
+                () -> {
+                    FirebaseFirestore db = FirebaseFirestore.getInstance();
+
+                    db.collection("bids")
+                            .whereEqualTo("auctionId", auctionId)
+                            .get()
+                            .addOnSuccessListener(qs -> {
+
+                                com.google.firebase.firestore.WriteBatch batch = db.batch();
+
+                                long now = System.currentTimeMillis();
+
+                                for (DocumentSnapshot d : qs.getDocuments()) {
+                                    String vendorId = d.getString("vendorId");
+
+                                    if (vendorId != null) {
+
+                                        // ✅ create unique notificationId (Firestore auto ID)
+                                        String notificationId = db.collection("notifications")
+                                                .document()
+                                                .getId();
+
+                                        Map<String, Object> n = new HashMap<>();
+                                        n.put("notificationId", notificationId);   // ✅ store it in document
+                                        n.put("userId", vendorId);
+                                        n.put("title", "Auction deleted");
+                                        n.put("message", "An auction " + auctionId + " with Product name " + productNmae +
+                                                " you bid on is no longer available.");
+                                        n.put("auctionId", auctionId);
+                                        n.put("createdAt", now);
+                                        n.put("read", false);
+
+                                        batch.set(db.collection("notifications").document(notificationId), n);
+                                    }
+
+                                    // delete bid
+                                    batch.delete(d.getReference());
+                                }
+
+                                // delete auction doc
+                                batch.delete(db.collection("auctions").document(auctionId));
+
+                                batch.commit()
+                                        .addOnSuccessListener(v -> {
+                                            Ui.toast(this, "Auction deleted");
+
+                                            Intent i = new Intent(this, FarmerDashboardActivity.class);
+                                            i.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_NEW_TASK);
+                                            startActivity(i);
+                                            finish();
+                                        })
+                                        .addOnFailureListener(e ->
+                                                Ui.toast(this, "Delete failed: " + e.getMessage())
+                                        );
+
+                            })
+                            .addOnFailureListener(e ->
+                                    Ui.toast(this, "Load bids failed: " + e.getMessage())
+                            );
+                }
+        );
+    }
+
+
+
 }

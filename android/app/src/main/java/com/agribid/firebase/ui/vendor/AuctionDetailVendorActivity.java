@@ -20,6 +20,8 @@ import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
 import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.Query;
+import com.google.firebase.firestore.ListenerRegistration;
+
 
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
@@ -33,7 +35,7 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
 
     private FirebaseFirestore db;
 
-    private String auctionId, produnctName;
+    private String auctionId, produnctName, farmerId;
     private String vendorName;
     private Double basePrice;
 
@@ -44,6 +46,8 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
     private VendorBidAdapter adapter;
 
     private FirebaseAuth auth = FirebaseAuth.getInstance();
+    private ListenerRegistration bidsReg;
+
     private final List<Bid> all = new ArrayList<>();
     private final List<Bid> filtered = new ArrayList<>();
 
@@ -67,13 +71,14 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
             return;
         }
 
+
         loadVendorName();
 
 
         rvCatalogue = findViewById(R.id.rvBids);
         rvCatalogue.setLayoutManager(new LinearLayoutManager(this));
         adapter = new VendorBidAdapter(item -> {
-            Ui.toast(this, "Bid adapter created");
+//            Ui.toast(this, "Bid adapter created");
         });
         rvCatalogue.setAdapter(adapter);
         rvCatalogue.setNestedScrollingEnabled(false);
@@ -173,7 +178,7 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
                     }
 
                     // Next step: load bids for this auction
-                     loadBids(auctionId);
+                    loadBidsRealtime(auctionId);
 
                 })
                 .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
@@ -255,7 +260,7 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
                                 .addOnSuccessListener(vv -> {
                                     Toast.makeText(this, "Created: " + newBidId, Toast.LENGTH_SHORT).show();
                                     dialog.dismiss();
-                                    loadBids(auctionId);
+                                    loadBidsRealtime(auctionId);
                                 })
                                 .addOnFailureListener(e -> {
                                     Toast.makeText(this, "Create failed: " + e.getMessage(), Toast.LENGTH_SHORT).show();
@@ -287,40 +292,36 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
     }
 
 
-    public void loadBids(String auctionId) {
-//        if (repo.auth().getCurrentUser() == null) {
-//            showEmpty(true);
-//            tvTotals.setText("Total Items: 0");
-//            tvActiveBids.setText("Active Bids: 0");
-//            adapter.setItems(new ArrayList<>());
-//            return;
-//        }
+    public void loadBidsRealtime(String auctionId) {
 
-//        String uid = repo.auth().getCurrentUser().getUid();
-//        long now = System.currentTimeMillis();
+        if (bidsReg != null) bidsReg.remove(); // remove old listener if any
 
-        db.collection("bids")
+        bidsReg = db.collection("bids")
                 .whereEqualTo("auctionId", auctionId)
-                .get()
-                .addOnSuccessListener(qs -> {
+                .orderBy("createdAt", Query.Direction.DESCENDING) // optional but nice
+                .addSnapshotListener((qs, e) -> {
+                    if (e != null) {
+                        Ui.toast(this, "Realtime bids failed: " + e.getMessage());
+                        return;
+                    }
+                    if (qs == null) return;
+
                     all.clear();
 
                     for (DocumentSnapshot d : qs.getDocuments()) {
                         Bid b = d.toObject(Bid.class);
                         if (b == null) continue;
 
-                        b.bidId = d.getString("bidId"); // use field
-                        if (b.bidId == null) b.bidId = d.getId(); // fallback
+                        b.bidId = d.getString("bidId");
+                        if (b.bidId == null) b.bidId = d.getId();
 
                         all.add(b);
                     }
 
-//                    applyFilter(getCurrentSearchText());
-                    setBidList();
-                })
-                .addOnFailureListener(e -> Ui.toast(this, "Load failed: " + e.getMessage()));
-
+                    setBidList(); // this calls adapter.setItems(...)
+                });
     }
+
 
 
 //    private void showEmpty(boolean isEmpty) {
@@ -370,6 +371,15 @@ public class AuctionDetailVendorActivity extends AppCompatActivity {
                         Ui.toast(this, "Failed to load vendor name: " + e.getMessage())
                 );
     }
+
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (bidsReg != null) bidsReg.remove();
+        bidsReg = null;
+    }
+
 
 
 

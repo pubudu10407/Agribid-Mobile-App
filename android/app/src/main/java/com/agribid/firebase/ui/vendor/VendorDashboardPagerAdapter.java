@@ -15,11 +15,13 @@ public class VendorDashboardPagerAdapter extends FragmentStateAdapter {
     @Override
     public Fragment createFragment(int position) {
         if (position == 0) return new VendorLiveFragment();
-        return new VendorBidsFragment();
+        if (position == 1) return new VendorBidsFragment();
+        return new VendorNotificationsFragment();
+
     }
 
     @Override
     public int getItemCount() {
-        return 2;
+        return 3;
     }
 }

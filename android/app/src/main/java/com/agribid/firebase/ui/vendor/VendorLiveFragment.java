@@ -17,24 +17,32 @@ import com.agribid.firebase.R;
 import com.agribid.firebase.data.Repo;
 import com.agribid.firebase.model.Auction;
 import com.agribid.firebase.util.Ui;
-import com.google.firebase.auth.FirebaseAuth;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 public class VendorLiveFragment extends Fragment {
+
     private final Repo repo = new Repo();
+    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     private VendorAuctionAdapter auctionAdapter;
     private RecyclerView rvLiveAuctions;
-    private FirebaseFirestore db = FirebaseFirestore.getInstance();
-    private FirebaseAuth auth = FirebaseAuth.getInstance();
+    private View emptyLive;
+
     private final List<Auction> all = new ArrayList<>();
     private final List<Auction> filtered = new ArrayList<>();
-    private View emptyLive;
+
+    private EditText etSearch;
+
+    private ListenerRegistration auctionsReg;
+
+    private Double userLat = null;
+    private Double userLng = null;
 
     public VendorLiveFragment() { super(R.layout.fragment_vendor_live); }
 
@@ -45,32 +53,45 @@ public class VendorLiveFragment extends Fragment {
         emptyLive = view.findViewById(R.id.emptyLive);
 
         auctionAdapter = new VendorAuctionAdapter(item -> {
-            Ui.toast(getActivity(), "Open Auction: " + item.auctionId);
             Intent i = new Intent(requireActivity(), AuctionDetailVendorActivity.class);
-            i.putExtra("auctionId", item.auctionId); // doc id = AUC-000001
+            i.putExtra("auctionId", item.auctionId);
             startActivity(i);
         });
-
         rvLiveAuctions.setAdapter(auctionAdapter);
 
-        // use your VendorAuctionAdapter here
-        // VendorAuctionAdapter adapter = new VendorAuctionAdapter(...);
-        // rv.setAdapter(adapter);
-
-        EditText etSearch = view.findViewById(R.id.etSearch);
-        // add TextWatcher -> filter Live auctions list
+        etSearch = view.findViewById(R.id.etSearch);
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
-                // TODO: filter both lists
+                applyFilter(s == null ? "" : s.toString());
             }
             @Override public void afterTextChanged(Editable s) {}
         });
-
-        loadAuctionsForVendor(view);
     }
 
-    private void loadAuctionsForVendor(View view) {
+    @Override
+    public void onStart() {
+        super.onStart();
+        loadVendorLocationThenListen();
+    }
+
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (auctionsReg != null) {
+            auctionsReg.remove();
+            auctionsReg = null;
+        }
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        // refresh filter when you come back
+        if (etSearch != null) applyFilter(etSearch.getText().toString());
+    }
+
+    private void loadVendorLocationThenListen() {
         if (repo.auth().getCurrentUser() == null) {
             showEmptyLive(true);
             return;
@@ -78,10 +99,7 @@ public class VendorLiveFragment extends Fragment {
 
         String uid = repo.auth().getCurrentUser().getUid();
 
-        // 1) Load current vendor location from users/{uid}
-        db.collection("users")
-                .document(uid) // ✅ best if your user doc id == uid
-                .get()
+        db.collection("users").document(uid).get()
                 .addOnSuccessListener(userDoc -> {
                     if (!userDoc.exists()) {
                         Ui.toast(getActivity(), "User profile not found");
@@ -89,88 +107,78 @@ public class VendorLiveFragment extends Fragment {
                         return;
                     }
 
-                    Double uLat = userDoc.getDouble("lat");
-                    Double uLng = userDoc.getDouble("lng");
+                    userLat = userDoc.getDouble("lat");
+                    userLng = userDoc.getDouble("lng");
 
-                    if (uLat == null || uLng == null) {
+                    if (userLat == null || userLng == null) {
                         Ui.toast(getActivity(), "Please set your location in profile");
                         showEmptyLive(true);
                         return;
                     }
 
-                    final double userLat = uLat;
-                    final double userLng = uLng;
-
-                    // 2) Now load ACTIVE auctions
-                    long now = System.currentTimeMillis();
-
-                    db.collection("auctions")
-                            .whereEqualTo("status", "Active")
-                            .get()
-                            .addOnSuccessListener(qs -> {
-                                all.clear();
-
-                                for (DocumentSnapshot d : qs.getDocuments()) {
-                                    Auction a = d.toObject(Auction.class);
-                                    if (a == null) continue;
-
-                                    a.auctionId = d.getId();
-
-                                    Long end = d.getLong("endTime");
-                                    long endMs = end == null ? 0L : end;
-
-                                    // Expired -> mark Finalizing and skip showing it
-                                    if (endMs > 0 && endMs <= now) {
-                                        db.collection("auctions")
-                                                .document(d.getId())
-                                                .update("status", "Finalizing");
-                                        continue;
-                                    }
-
-                                    // 3) Read auction coordinates (CHANGE field names if needed)
-                                    Double aLat = d.getDouble("farmerLat"); // or "auctionLat"
-                                    Double aLng = d.getDouble("farmerLng"); // or "auctionLng"
-                                    if (aLat == null || aLng == null) {
-                                        continue; // no coords -> can't distance-filter
-                                    }
-
-                                    // 4) Distance filter (15km radius)
-                                    double km = distanceKm(userLat, userLng, aLat, aLng);
-                                    if (km > 25.0) {
-                                        continue;
-                                    }
-
-                                    a.endTime = endMs;
-                                    all.add(a);
-                                }
-
-                                applyFilter(getCurrentSearchText(view));
-                            })
-                            .addOnFailureListener(e ->
-                                    Ui.toast(getActivity(), "Load auctions failed: " + e.getMessage()));
+                    attachAuctionsRealtimeListener();
                 })
-                .addOnFailureListener(e ->
-                        Ui.toast(getActivity(), "Load user failed: " + e.getMessage()));
+                .addOnFailureListener(e -> Ui.toast(getActivity(), "Load user failed: " + e.getMessage()));
     }
 
-    private double distanceKm(double lat1, double lon1, double lat2, double lon2) {
-        double R = 6371.0; // Earth radius in km
-        double dLat = Math.toRadians(lat2 - lat1);
-        double dLon = Math.toRadians(lon2 - lon1);
+    private void attachAuctionsRealtimeListener() {
+        if (userLat == null || userLng == null) return;
 
-        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
-                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
-                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+        // remove old listener if exists
+        if (auctionsReg != null) {
+            auctionsReg.remove();
+            auctionsReg = null;
+        }
 
-        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
+        long now = System.currentTimeMillis();
+
+        auctionsReg = db.collection("auctions")
+                .whereEqualTo("status", "Active")
+                .addSnapshotListener((snap, e) -> {
+                    if (e != null) {
+                        Ui.toast(getActivity(), "Load auctions failed: " + e.getMessage());
+                        showEmptyLive(true);
+                        return;
+                    }
+
+                    all.clear();
+
+                    if (snap != null) {
+                        for (DocumentSnapshot d : snap.getDocuments()) {
+                            Auction a = d.toObject(Auction.class);
+                            if (a == null) continue;
+
+                            a.auctionId = d.getId();
+
+                            Long end = d.getLong("endTime");
+                            long endMs = end == null ? 0L : end;
+
+                            // expired -> mark finalizing and skip
+                            if (endMs > 0 && endMs <= now) {
+                                db.collection("auctions")
+                                        .document(d.getId())
+                                        .update("status", "Finalizing");
+                                continue;
+                            }
+
+                            Double aLat = d.getDouble("farmerLat");
+                            Double aLng = d.getDouble("farmerLng");
+                            if (aLat == null || aLng == null) continue;
+
+                            double km = distanceKm(userLat, userLng, aLat, aLng);
+                            if (km > 25.0) continue;
+
+                            a.endTime = endMs;
+                            all.add(a);
+                        }
+                    }
+
+                    applyFilter(getCurrentSearchText());
+                });
     }
 
-
-
-    private String getCurrentSearchText(View view) {
-        EditText et = view.findViewById(R.id.etSearch);
-        return et == null ? "" : et.getText().toString();
+    private String getCurrentSearchText() {
+        return etSearch == null ? "" : etSearch.getText().toString();
     }
 
     private void applyFilter(String q) {
@@ -187,14 +195,24 @@ public class VendorLiveFragment extends Fragment {
         }
 
         auctionAdapter.setItems(filtered);
-
         showEmptyLive(filtered.isEmpty());
-//        updateStats(filtered);
     }
 
     private void showEmptyLive(boolean empty) {
-        emptyLive.setVisibility(empty ? View.VISIBLE : View.GONE);
-        rvLiveAuctions.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (emptyLive != null) emptyLive.setVisibility(empty ? View.VISIBLE : View.GONE);
+        if (rvLiveAuctions != null) rvLiveAuctions.setVisibility(empty ? View.GONE : View.VISIBLE);
+    }
+
+    private double distanceKm(double lat1, double lon1, double lat2, double lon2) {
+        double R = 6371.0;
+        double dLat = Math.toRadians(lat2 - lat1);
+        double dLon = Math.toRadians(lon2 - lon1);
+
+        double a = Math.sin(dLat / 2) * Math.sin(dLat / 2)
+                + Math.cos(Math.toRadians(lat1)) * Math.cos(Math.toRadians(lat2))
+                * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+
+        double c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+        return R * c;
     }
 }
-

@@ -1,6 +1,5 @@
 package com.agribid.firebase.ui.vendor;
 
-import android.content.Intent;
 import android.os.Bundle;
 import android.text.Editable;
 import android.text.TextWatcher;
@@ -19,41 +18,43 @@ import com.agribid.firebase.model.Bid;
 import com.agribid.firebase.util.Ui;
 import com.google.firebase.firestore.DocumentSnapshot;
 import com.google.firebase.firestore.FirebaseFirestore;
+import com.google.firebase.firestore.ListenerRegistration;
 
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 public class VendorBidsFragment extends Fragment {
 
     private final Repo repo = new Repo();
+    private final FirebaseFirestore db = FirebaseFirestore.getInstance();
 
     private VendorBidAdapter bidAdapter;
-    private RecyclerView rvMyBids; // you can rename later
-    private FirebaseFirestore db = FirebaseFirestore.getInstance();
+    private RecyclerView rvMyBids;
+    private View emptyBids;
+    private EditText etSearch;
 
     private final List<Bid> all = new ArrayList<>();
     private final List<Bid> filtered = new ArrayList<>();
-    private View emptyBids;
+
+    private ListenerRegistration bidsReg; // ✅ realtime listener
 
     public VendorBidsFragment() { super(R.layout.fragment_vendor_bids); }
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle savedInstanceState) {
         rvMyBids = view.findViewById(R.id.rvMyBids);
-        rvMyBids.setLayoutManager(new LinearLayoutManager(getContext()));
         emptyBids = view.findViewById(R.id.emptyBids);
+        etSearch = view.findViewById(R.id.etSearchBids);
 
+        rvMyBids.setLayoutManager(new LinearLayoutManager(getContext()));
         bidAdapter = new VendorBidAdapter(bid -> {
             // optional: open auction detail for this bid
-            // Intent i = new Intent(requireActivity(), AuctionDetailVendorActivity.class);
-            // i.putExtra("auctionId", bid.auctionId);
-            // startActivity(i);
         });
-
         rvMyBids.setAdapter(bidAdapter);
 
-        EditText etSearch = view.findViewById(R.id.etSearchBids);
         etSearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
             @Override public void onTextChanged(CharSequence s, int start, int before, int count) {
@@ -61,17 +62,22 @@ public class VendorBidsFragment extends Fragment {
             }
             @Override public void afterTextChanged(Editable s) {}
         });
-
-        loadMyBids(view);
     }
 
     @Override
-    public void onResume() {
-        super.onResume();
-        loadMyBids(getView());
+    public void onStart() {
+        super.onStart();
+        attachRealtimeListener();
     }
 
-    private void loadMyBids(View view) {
+    @Override
+    public void onStop() {
+        super.onStop();
+        if (bidsReg != null) bidsReg.remove();
+        bidsReg = null;
+    }
+
+    private void attachRealtimeListener() {
         if (repo.auth().getCurrentUser() == null) {
             showEmpty(true);
             return;
@@ -79,70 +85,103 @@ public class VendorBidsFragment extends Fragment {
 
         String uid = repo.auth().getCurrentUser().getUid();
 
-        db.collection("bids")
-                .whereEqualTo("vendorId", uid)
-                .get()
-                .addOnSuccessListener(bidSnap -> {
-                    all.clear();
+        // Remove old listener if any
+        if (bidsReg != null) bidsReg.remove();
 
-                    if (bidSnap.isEmpty()) {
-                        applyFilter(getCurrentSearchText(view));
+        bidsReg = db.collection("bids")
+                .whereEqualTo("vendorId", uid)
+                .addSnapshotListener((bidSnap, e) -> {
+                    if (e != null) {
+                        Ui.toast(getActivity(), "Realtime bids failed: " + e.getMessage());
+                        showEmpty(true);
+                        return;
+                    }
+                    if (bidSnap == null) {
+                        showEmpty(true);
                         return;
                     }
 
-                    // 2) For each bid, check its auction status
-                    final int total = bidSnap.size();
-                    final int[] done = {0};
+                    // 1) Convert bids
+                    List<Bid> rawBids = new ArrayList<>();
+                    Set<String> auctionIds = new HashSet<>();
 
                     for (DocumentSnapshot bDoc : bidSnap.getDocuments()) {
                         Bid b = bDoc.toObject(Bid.class);
-                        if (b == null) {
-                            done[0]++;
-                            if (done[0] == total) applyFilter(getCurrentSearchText(view));
-                            continue;
-                        }
+                        if (b == null) continue;
 
-                        // Ensure ids exist
                         if (b.bidId == null) b.bidId = bDoc.getString("bidId");
                         if (b.bidId == null) b.bidId = bDoc.getId();
 
-                        String aucId = b.auctionId;
-                        if (aucId == null || aucId.trim().isEmpty()) {
-                            done[0]++;
-                            if (done[0] == total) applyFilter(getCurrentSearchText(view));
-                            continue;
+                        if (b.auctionId != null && !b.auctionId.trim().isEmpty()) {
+                            rawBids.add(b);
+                            auctionIds.add(b.auctionId);
                         }
-
-                        db.collection("auctions")
-                                .document(aucId)
-                                .get()
-                                .addOnSuccessListener(aDoc -> {
-                                    // include bid only if auction exists and is Active/Finalizing
-                                    String status = aDoc.getString("status");
-                                    if ("Active".equalsIgnoreCase(status) || "Finalizing".equalsIgnoreCase(status)) {
-                                        all.add(b);
-                                    }
-                                })
-                                .addOnFailureListener(e -> {
-                                    // ignore this bid if auction can't be loaded
-                                })
-                                .addOnCompleteListener(t -> {
-                                    done[0]++;
-                                    if (done[0] == total) {
-                                        applyFilter(getCurrentSearchText(view));
-                                    }
-                                });
                     }
-                })
-                .addOnFailureListener(e -> {
-                    Ui.toast(getActivity(), "Load bids failed: " + e.getMessage());
-                    showEmpty(true);
+
+                    if (rawBids.isEmpty()) {
+                        all.clear();
+                        applyFilter(getCurrentSearchText());
+                        return;
+                    }
+
+                    // 2) Load auction statuses in chunks (whereIn max 10)
+                    filterByAuctionStatus(rawBids, new ArrayList<>(auctionIds));
                 });
     }
 
-    private String getCurrentSearchText(View view) {
-        EditText et = view.findViewById(R.id.etSearch);
-        return et == null ? "" : et.getText().toString();
+    private void filterByAuctionStatus(List<Bid> rawBids, List<String> auctionIds) {
+
+        // We will build a set of "allowed" auction ids
+        Set<String> allowedAuctionIds = new HashSet<>();
+
+        // Chunk auctionIds into 10s
+        List<List<String>> chunks = chunkList(auctionIds, 10);
+
+        final int totalChunks = chunks.size();
+        final int[] done = {0};
+
+        for (List<String> chunk : chunks) {
+            db.collection("auctions")
+                    .whereIn("__name__", chunk)
+                    .get()
+                    .addOnSuccessListener(qs -> {
+                        for (DocumentSnapshot aDoc : qs.getDocuments()) {
+                            String status = aDoc.getString("status");
+                            if ("Active".equalsIgnoreCase(status) || "Finalizing".equalsIgnoreCase(status)) {
+                                allowedAuctionIds.add(aDoc.getId());
+                            }
+                        }
+                    })
+                    .addOnCompleteListener(t -> {
+                        done[0]++;
+
+                        // when all chunks done -> filter bids
+                        if (done[0] == totalChunks) {
+                            all.clear();
+                            for (Bid b : rawBids) {
+                                if (b.auctionId != null && allowedAuctionIds.contains(b.auctionId)) {
+                                    all.add(b);
+                                }
+                            }
+                            applyFilter(getCurrentSearchText());
+                        }
+                    });
+        }
+    }
+
+    private List<List<String>> chunkList(List<String> list, int chunkSize) {
+        List<List<String>> chunks = new ArrayList<>();
+        if (list == null) return chunks;
+
+        for (int i = 0; i < list.size(); i += chunkSize) {
+            int end = Math.min(i + chunkSize, list.size());
+            chunks.add(list.subList(i, end));
+        }
+        return chunks;
+    }
+
+    private String getCurrentSearchText() {
+        return etSearch == null ? "" : etSearch.getText().toString();
     }
 
     private void applyFilter(String q) {
@@ -163,8 +202,7 @@ public class VendorBidsFragment extends Fragment {
     }
 
     private void showEmpty(boolean empty) {
-        emptyBids.setVisibility(empty ? View.VISIBLE : View.GONE);
-        rvMyBids.setVisibility(empty ? View.GONE : View.VISIBLE);
+        if (emptyBids != null) emptyBids.setVisibility(empty ? View.VISIBLE : View.GONE);
+        if (rvMyBids != null) rvMyBids.setVisibility(empty ? View.GONE : View.VISIBLE);
     }
 }
-
